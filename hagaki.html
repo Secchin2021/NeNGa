@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>郵便はがき 宛名印刷アプリ（郵便番号枠適正化・住所自動入力・全設定保存）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --border: #d1d5db;
+      --postcard-font: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+
+      --addr-x: 12mm;
+      --addr-y: 28mm;
+      --addr-size: 13pt;
+
+      --name-x: 50mm;
+      --name-y: 34mm;
+      --name-size: 22pt;
+
+      --from-addr-x: 11mm;
+      --from-addr-y: 18mm;
+      --from-addr-size: 9.5pt;
+
+      --from-name-x: 6.5mm;
+      --from-name-y: 18mm;
+      --from-name-size: 11.5pt;
+
+      /* 宛先郵便番号枠（官製はがき100x148mm基準） */
+      --to-zip-right: 8.8mm;
+      --to-zip-top: 12.8mm;
+      --to-zip-box-w: 5.7mm;
+      --to-zip-box-h: 7.8mm;
+      --to-zip-size: 12pt;
+      --to-zip-letter-gap: 1.3mm;
+      --to-zip-mid-gap: 2.4mm;
+
+      /* 差出人郵便番号枠 */
+      --from-zip-left: 5mm;
+      --from-zip-bottom: 9mm;
+      --from-zip-box-w: 4.2mm;
+      --from-zip-box-h: 6mm;
+      --from-zip-size: 9.5pt;
+      --from-zip-letter-gap: 0.8mm;
+      --from-zip-mid-gap: 2.2mm;
+
+      --bg-opacity: 0.45;
+      --bg-offset-x: 0mm;
+      --bg-offset-y: 0mm;
+      --bg-scale: 100%;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Google Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      margin: 0;
+      padding: 20px;
+      color: #1f2937;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* 入力・設定パネル */
+    .controls {
+      background: var(--card);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+      flex: 1;
+      min-width: 340px;
+      max-width: 610px;
+    }
+
+    .controls h1 {
+      font-size: 1.2rem;
+      margin: 0 0 12px;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 8px;
+    }
+
+    .storage-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      color: #4b5563;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      background: #eef2ff;
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 6px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #4b5563;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #374151;
+      margin: 14px 0 8px;
+      background: #f9fafb;
+      padding: 5px 8px;
+      border-left: 3px solid var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .form-group input[type="text"],
+    .form-group input[type="number"],
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .form-group input[type="file"] {
+      width: 100%;
+      font-size: 0.82rem;
+      padding: 4px 0;
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .zip-hint {
+      font-size: 0.72rem;
+      color: #2563eb;
+      margin-top: 3px;
+      min-height: 1em;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      margin: 8px 0;
+      cursor: pointer;
+    }
+
+    .checkbox-group input {
+      width: auto;
+    }
+
+    /* 住所録カード */
+    .addressbook-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .addressbook-list {
+      max-height: 150px;
+      overflow-y: auto;
+      margin-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 6px;
+    }
+
+    .addressbook-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 6px;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      margin-bottom: 5px;
+    }
+
+    .addressbook-meta {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .addressbook-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    /* レイアウト調整グリッド */
+    .adj-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .adj-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .adj-box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+
+    .adj-box label {
+      font-size: 0.72rem;
+      color: #4b5563;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .adj-box input[type="range"] {
+      width: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #374151;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background: #f3f4f6;
+    }
+
+    .btn-primary-sm {
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary-sm:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger-sm {
+      border: none;
+      background: var(--danger);
+      color: #ffffff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .btn-danger-sm:hover {
+      background: var(--danger-hover);
+    }
+
+    .btn-print {
+      width: 100%;
+      padding: 12px;
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 14px;
+      transition: background 0.2s;
+    }
+
+    .btn-print:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .note {
+      font-size: 0.75rem;
+      color: #6b7280;
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+
+    /* はがきプレビュー領域（100mm x 148mm） */
+    .preview-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: sticky;
+      top: 20px;
+    }
+
+    .preview-label {
+      font-size: 0.82rem;
+      color: #6b7280;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .postcard {
+      width: 100mm;
+      height: 148mm;
+      background: #ffffff;
+      position: relative;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      overflow: hidden;
+      color: #000000;
+      font-family: var(--postcard-font);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      user-select: none;
+    }
+
+    .scan-bg-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100mm;
+      height: 148mm;
+      pointer-events: none;
+      z-index: 1;
+      opacity: var(--bg-opacity);
+      transform: translate(var(--bg-offset-x), var(--bg-offset-y)) scale(var(--bg-scale));
+      transform-origin: top left;
+      background-repeat: no-repeat;
+      background-position: top left;
+      background-size: 100mm 148mm;
+    }
+
+    /* ドラッグ可能な郵便番号枠グループ */
+    .zip-draggable {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      cursor: grab;
+      z-index: 4;
+      touch-action: none;
+      border-radius: 1mm;
+      transition: outline 0.12s ease;
+    }
+
+    .zip-draggable:hover {
+      outline: 0.35mm dashed rgba(37, 99, 235, 0.75);
+      background: rgba(37, 99, 235, 0.04);
+    }
+
+    .zip-draggable.dragging {
+      cursor: grabbing;
+      outline: 0.5mm solid #2563eb;
+      background: rgba(37, 99, 235, 0.08);
+    }
+
+    .zip-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--postcard-font);
+      font-weight: 500;
+      line-height: 1;
+      text-align: center;
+    }
+
+    /* 宛先郵便番号（7枠＋数字） */
+    .to-zip-group {
+      top: var(--to-zip-top);
+      right: var(--to-zip-right);
+    }
+
+    .to-zip-group .zip-cell {
+      width: var(--to-zip-box-w);
+      height: var(--to-zip-box-h);
+      font-size: var(--to-zip-size);
+      margin-right: var(--to-zip-letter-gap);
+      border: 0.3mm dashed rgba(239, 68, 68, 0.85);
+    }
+
+    .to-zip-group .zip-cell:nth-child(3) {
+      margin-right: var(--to-zip-mid-gap);
+    }
+
+    .to-zip-group .zip-cell:last-child {
+      margin-right: 0;
+    }
+
+    /* 差出人郵便番号（7枠＋数字） */
+    .from-zip-group {
+      bottom: var(--from-zip-bottom);
+      left: var(--from-zip-left);
+    }
+
+    .from-zip-group .zip-cell {
+      width: var(--from-zip-box-w);
+      height: var(--from-zip-box-h);
+      font-size: var(--from-zip-size);
+      margin-right: var(--from-zip-letter-gap);
+      border: 0.3mm dashed rgba(239, 68, 68, 0.85);
+    }
+
+    .from-zip-group .zip-cell:nth-child(3) {
+      margin-right: var(--from-zip-mid-gap);
+    }
+
+    .from-zip-group .zip-cell:last-child {
+      margin-right: 0;
+    }
+
+    /* 枠線非表示モード */
+    .postcard.hide-zip-boxes .zip-cell {
+      border-color: transparent;
+    }
+
+    .to-address {
+      position: absolute;
+      top: var(--addr-y);
+      right: var(--addr-x);
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: var(--addr-size);
+      line-height: 1.65;
+      letter-spacing: 0.06em;
+      white-space: pre-line;
+      z-index: 3;
+    }
+
+    .to-name-area {
+      position: absolute;
+      top: var(--name-y);
+      left: var(--name-x);
+      transform: translateX(-50%);
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5mm;
+      font-size: var(--name-size);
+      z-index: 3;
+    }
+
+    .to-name-row {
+      letter-spacing: 0.12em;
+      white-space: pre;
+      line-height: 1.25;
+    }
+
+    .honorific {
+      margin-top: 0.5em;
+      font-size: 0.85em;
+    }
+
+    .from-addr {
+      position: absolute;
+      bottom: var(--from-addr-y);
+      left: var(--from-addr-x);
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: var(--from-addr-size);
+      line-height: 1.5;
+      letter-spacing: 0.05em;
+      white-space: pre-line;
+      z-index: 3;
+    }
+
+    .from-name {
+      position: absolute;
+      bottom: var(--from-name-y);
+      left: var(--from-name-x);
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: var(--from-name-size);
+      line-height: 1.45;
+      letter-spacing: 0.1em;
+      white-space: pre-line;
+      z-index: 3;
+    }
+
+    @page {
+      size: 100mm 148mm;
+      margin: 0mm;
+    }
+
+    @media print {
+      html, body {
+        width: 100mm;
+        height: 148mm;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden;
+      }
+
+      .controls,
+      .preview-label,
+      .scan-bg-layer {
+        display: none !important;
+      }
+
+      .zip-cell {
+        border: none !important;
+      }
+
+      .zip-draggable {
+        outline: none !important;
+        background: transparent !important;
+      }
+
+      .container,
+      .preview-wrapper {
+        display: block !important;
+        position: static !important;
+        width: 100mm !important;
+        height: 148mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .postcard {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100mm !important;
+        height: 148mm !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 入力・設定パネル -->
+  <div class="controls">
+    <h1>郵便はがき 宛名印刷アプリ</h1>
+
+    <div class="storage-bar">
+      <button type="button" class="btn-secondary" id="btnSaveNow">全設定を保存</button>
+      <button type="button" class="btn-secondary" id="btnExportJson">JSON書出</button>
+      <button type="button" class="btn-secondary" id="btnImportJson">JSON読込</button>
+      <input type="file" id="inJsonFile" accept="application/json,.json" style="display:none;">
+      <button type="button" class="btn-secondary" id="btnResetAll">初期値に戻す</button>
+      <span id="saveStatus">自動保存：有効</span>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="tab-input">宛名・住所録・差出人</button>
+      <button type="button" class="tab-btn" data-tab="tab-layout">配置・大きさ・フォント</button>
+      <button type="button" class="tab-btn" data-tab="tab-bg">郵便番号枠・スキャン下絵</button>
+    </div>
+
+    <!-- タブ1: 宛名・住所録・差出人 -->
+    <div id="tab-input" class="tab-panel active">
+      <div class="section-title">住所録（お届け先の保存・呼び出し）</div>
+      <div class="addressbook-box">
+        <div class="row">
+          <input type="text" id="inBookMemo" placeholder="メモ・グループ（例：親戚、仕事）" style="flex: 1;">
+          <button type="button" class="btn-primary-sm" id="btnSaveToBook">住所録に保存</button>
+          <button type="button" class="btn-secondary" id="btnNewRecipient">新規クリア</button>
+        </div>
+        <div class="addressbook-list" id="addressbookList"></div>
+      </div>
+
+      <div class="section-title">お届け先</div>
+      <div class="form-group">
+        <label>郵便番号（7桁入力で住所自動補完）</label>
+        <div class="row">
+          <input type="text" id="inToZip" maxlength="8" placeholder="1000001" style="flex: 1;">
+          <button type="button" class="btn-secondary" id="btnLookupToZip">住所検索</button>
+        </div>
+        <div class="zip-hint" id="hintToZip"></div>
+      </div>
+      <div class="form-group">
+        <label>住所（改行可・建物名や部屋番号も入力できます）</label>
+        <textarea id="inToAddr" rows="3" placeholder="東京都千代田区千代田1-1&#10;千代田ハイツ 205号室"></textarea>
+      </div>
+      <div class="row">
+        <div class="form-group" style="flex: 2;">
+          <label>お名前（主宛名）</label>
+          <input type="text" id="inToName1" placeholder="山田 太郎">
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label>敬称</label>
+          <select id="inToHonorific">
+            <option value="様" selected>様</option>
+            <option value="御中">御中</option>
+            <option value="先生">先生</option>
+            <option value="殿">殿</option>
+            <option value="">なし</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>連名（1行につき1名・改行で複数人追加可能）</label>
+        <textarea id="inToName2" rows="2" placeholder="花子&#10;一郎"></textarea>
+      </div>
+      <div class="row">
+        <div class="form-group" style="flex: 1;">
+          <label>連名の敬称</label>
+          <select id="inJointHonorific">
+            <option value="same" selected>主宛名と同じ</option>
+            <option value="様">様</option>
+            <option value="御中">御中</option>
+            <option value="先生">先生</option>
+            <option value="殿">殿</option>
+            <option value="">なし</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex: 1;">
+          <label>連名の字下げ（全角スペース数）</label>
+          <input type="number" id="inJointIndent" min="0" max="8" value="2">
+        </div>
+      </div>
+
+      <label class="checkbox-group">
+        <input type="checkbox" id="chkAutoZip" checked>
+        郵便番号7桁入力時に住所を自動で入力する（空欄または自動入力分を更新）
+      </label>
+      <label class="checkbox-group">
+        <input type="checkbox" id="chkKanji" checked>
+        住所の数字を縦書き用の漢数字に自動変換する
+      </label>
+      <label class="checkbox-group">
+        <input type="checkbox" id="chkHyphenToOne" checked>
+        番地のハイフン（- / －）を漢数字の「一」に変換する（OFF時は縦棒「｜」）
+      </label>
+
+      <div class="section-title">差出人（任意・改行可）</div>
+      <div class="form-group">
+        <label>差出人 郵便番号（7桁入力で住所自動補完）</label>
+        <div class="row">
+          <input type="text" id="inFromZip" maxlength="8" placeholder="5691026" style="flex: 1;">
+          <button type="button" class="btn-secondary" id="btnLookupFromZip">住所検索</button>
+        </div>
+        <div class="zip-hint" id="hintFromZip"></div>
+      </div>
+      <div class="form-group">
+        <label>差出人 住所</label>
+        <textarea id="inFromAddr" rows="2" placeholder="大阪府高槻市霊仙寺町1-2-3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>差出人 氏名（連名も改行で入力可）</label>
+        <textarea id="inFromName" rows="2" placeholder="鈴木 一郎"></textarea>
+      </div>
+    </div>
+
+    <!-- タブ2: 配置・大きさ・フォント -->
+    <div id="tab-layout" class="tab-panel">
+      <div class="form-group">
+        <label>フォント（Google Fonts / 日本語フォント）</label>
+        <select id="inFontFamily">
+          <option value='"Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif' selected>Noto Serif JP（明朝・はがき定番）</option>
+          <option value='"Google Sans", "Noto Sans JP", sans-serif'>Google Sans / Noto Sans JP（モダン・ゴシック）</option>
+          <option value='"Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif'>Noto Sans JP（ゴシック・視認性重視）</option>
+          <option value='"Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif'>游明朝 / ヒラギノ明朝</option>
+          <option value='"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif'>游ゴシック / ヒラギノ角ゴ</option>
+        </select>
+      </div>
+
+      <div class="section-title">
+        <span>宛先住所の配置・大きさ</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('addr')">リセット</button>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>右から(mm) <span id="valAddrX">12</span></label>
+          <input type="range" id="rngAddrX" min="4" max="45" step="0.5" value="12">
+        </div>
+        <div class="adj-box">
+          <label>上から(mm) <span id="valAddrY">28</span></label>
+          <input type="range" id="rngAddrY" min="15" max="70" step="0.5" value="28">
+        </div>
+        <div class="adj-box">
+          <label>文字(pt) <span id="valAddrSize">13</span></label>
+          <input type="range" id="rngAddrSize" min="8" max="20" step="0.5" value="13">
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>宛名・連名の配置・大きさ</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('name')">リセット</button>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>左から(mm) <span id="valNameX">50</span></label>
+          <input type="range" id="rngNameX" min="20" max="80" step="0.5" value="50">
+        </div>
+        <div class="adj-box">
+          <label>上から(mm) <span id="valNameY">34</span></label>
+          <input type="range" id="rngNameY" min="18" max="75" step="0.5" value="34">
+        </div>
+        <div class="adj-box">
+          <label>文字(pt) <span id="valNameSize">22</span></label>
+          <input type="range" id="rngNameSize" min="12" max="32" step="0.5" value="22">
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>差出人「住所」の配置・大きさ</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('fromAddr')">リセット</button>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>左から(mm) <span id="valFromAddrX">11</span></label>
+          <input type="range" id="rngFromAddrX" min="3" max="45" step="0.5" value="11">
+        </div>
+        <div class="adj-box">
+          <label>下から(mm) <span id="valFromAddrY">18</span></label>
+          <input type="range" id="rngFromAddrY" min="8" max="65" step="0.5" value="18">
+        </div>
+        <div class="adj-box">
+          <label>文字(pt) <span id="valFromAddrSize">9.5</span></label>
+          <input type="range" id="rngFromAddrSize" min="7" max="16" step="0.5" value="9.5">
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>差出人「氏名」の配置・大きさ</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('fromName')">リセット</button>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>左から(mm) <span id="valFromNameX">6.5</span></label>
+          <input type="range" id="rngFromNameX" min="3" max="45" step="0.5" value="6.5">
+        </div>
+        <div class="adj-box">
+          <label>下から(mm) <span id="valFromNameY">18</span></label>
+          <input type="range" id="rngFromNameY" min="8" max="65" step="0.5" value="18">
+        </div>
+        <div class="adj-box">
+          <label>文字(pt) <span id="valFromNameSize">11.5</span></label>
+          <input type="range" id="rngFromNameSize" min="8" max="20" step="0.5" value="11.5">
+        </div>
+      </div>
+    </div>
+
+    <!-- タブ3: 郵便番号枠・スキャン下絵 -->
+    <div id="tab-bg" class="tab-panel">
+      <div class="section-title">
+        <span>宛先 郵便番号枠（プレビューでドラッグ移動可）</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('toZip')">リセット</button>
+      </div>
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>右端から(mm) <span id="valToZipRight">8.8</span></label>
+          <input type="range" id="rngToZipRight" min="0" max="50" step="0.2" value="8.8">
+        </div>
+        <div class="adj-box">
+          <label>上端から(mm) <span id="valToZipTop">12.8</span></label>
+          <input type="range" id="rngToZipTop" min="2" max="50" step="0.2" value="12.8">
+        </div>
+      </div>
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>1枠の幅(mm) <span id="valToZipBoxW">5.7</span></label>
+          <input type="range" id="rngToZipBoxW" min="3" max="10" step="0.1" value="5.7">
+        </div>
+        <div class="adj-box">
+          <label>1枠の高さ(mm) <span id="valToZipBoxH">7.8</span></label>
+          <input type="range" id="rngToZipBoxH" min="4" max="12" step="0.1" value="7.8">
+        </div>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>文字サイズ(pt) <span id="valToZipSize">12</span></label>
+          <input type="range" id="rngToZipSize" min="7" max="20" step="0.5" value="12">
+        </div>
+        <div class="adj-box">
+          <label>枠間隔(mm) <span id="valToZipLetterGap">1.3</span></label>
+          <input type="range" id="rngToZipLetterGap" min="0" max="5" step="0.1" value="1.3">
+        </div>
+        <div class="adj-box">
+          <label>3-4桁間(mm) <span id="valToZipMidGap">2.4</span></label>
+          <input type="range" id="rngToZipMidGap" min="0" max="10" step="0.2" value="2.4">
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>差出人 郵便番号枠（プレビューでドラッグ移動可）</span>
+        <button type="button" class="btn-secondary" onclick="resetGroup('fromZip')">リセット</button>
+      </div>
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>左端から(mm) <span id="valFromZipLeft">5</span></label>
+          <input type="range" id="rngFromZipLeft" min="0" max="60" step="0.2" value="5">
+        </div>
+        <div class="adj-box">
+          <label>下端から(mm) <span id="valFromZipBottom">9</span></label>
+          <input type="range" id="rngFromZipBottom" min="2" max="60" step="0.2" value="9">
+        </div>
+      </div>
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>1枠の幅(mm) <span id="valFromZipBoxW">4.2</span></label>
+          <input type="range" id="rngFromZipBoxW" min="2.5" max="8" step="0.1" value="4.2">
+        </div>
+        <div class="adj-box">
+          <label>1枠の高さ(mm) <span id="valFromZipBoxH">6</span></label>
+          <input type="range" id="rngFromZipBoxH" min="3.5" max="10" step="0.1" value="6">
+        </div>
+      </div>
+      <div class="adj-grid">
+        <div class="adj-box">
+          <label>文字サイズ(pt) <span id="valFromZipSize">9.5</span></label>
+          <input type="range" id="rngFromZipSize" min="6" max="16" step="0.5" value="9.5">
+        </div>
+        <div class="adj-box">
+          <label>枠間隔(mm) <span id="valFromZipLetterGap">0.8</span></label>
+          <input type="range" id="rngFromZipLetterGap" min="0" max="4" step="0.1" value="0.8">
+        </div>
+        <div class="adj-box">
+          <label>3-4桁間(mm) <span id="valFromZipMidGap">2.2</span></label>
+          <input type="range" id="rngFromZipMidGap" min="0" max="8" step="0.2" value="2.2">
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>スキャンした等身大はがき画像（印刷時は非表示）</span>
+        <button type="button" class="btn-secondary" id="btnClearBg">画像を消去</button>
+      </div>
+      <div class="form-group">
+        <label>はがきスキャン画像を選択（100mm × 148mm に合わせて表示・全設定保存に含まれます）</label>
+        <input type="file" id="inScanFile" accept="image/*">
+      </div>
+      <label class="checkbox-group">
+        <input type="checkbox" id="chkShowBg" checked>
+        スキャン下絵をプレビューに表示する
+      </label>
+      <label class="checkbox-group">
+        <input type="checkbox" id="chkShowZipBoxes" checked>
+        郵便番号の枠線ガイド（印刷時は非表示）を表示する
+      </label>
+
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>下絵の濃さ（透過度） <span id="valBgOpacity">45%</span></label>
+          <input type="range" id="rngBgOpacity" min="0" max="100" step="1" value="45">
+        </div>
+        <div class="adj-box">
+          <label>下絵の拡大率 <span id="valBgScale">100%</span></label>
+          <input type="range" id="rngBgScale" min="90" max="110" step="0.5" value="100">
+        </div>
+      </div>
+      <div class="adj-grid-2">
+        <div class="adj-box">
+          <label>下絵の左右微調整(mm) <span id="valBgOffX">0</span></label>
+          <input type="range" id="rngBgOffX" min="-10" max="10" step="0.2" value="0">
+        </div>
+        <div class="adj-box">
+          <label>下絵の上下微調整(mm) <span id="valBgOffY">0</span></label>
+          <input type="range" id="rngBgOffY" min="-10" max="10" step="0.2" value="0">
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="btn-print" onclick="window.print()">はがきサイズで印刷する</button>
+    <div class="note">
+      ※配置・フォント・郵便番号枠・スキャン下絵・住所録はブラウザに自動保存されます（別端末へ移す場合は「JSON書出 / JSON読込」をご利用ください）。<br>
+      ※印刷時は「はがき（100×148mm）」「余白：なし」「倍率：100%」を指定してください。
+    </div>
+  </div>
+
+  <!-- プレビュー画面 -->
+  <div class="preview-wrapper">
+    <div class="preview-label">仕上がりプレビュー（郵便番号枠はドラッグ移動可能・下絵と赤枠は印刷されません）</div>
+    <div class="postcard" id="postcard">
+      <div class="scan-bg-layer" id="scanBgLayer"></div>
+
+      <!-- 宛先 郵便番号枠（各枠中央に1桁配置・ドラッグ移動可） -->
+      <div class="zip-draggable to-zip-group" id="dragToZip" title="ドラッグして宛先郵便番号枠を移動">
+        <span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span>
+        <span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span>
+      </div>
+
+      <!-- 宛先住所 -->
+      <div class="to-address" id="outToAddr"></div>
+
+      <!-- 宛名 -->
+      <div class="to-name-area" id="outToNameArea"></div>
+
+      <!-- 差出人 住所・氏名 -->
+      <div class="from-addr" id="outFromAddr"></div>
+      <div class="from-name" id="outFromName"></div>
+
+      <!-- 差出人 郵便番号枠（各枠中央に1桁配置・ドラッグ移動可） -->
+      <div class="zip-draggable from-zip-group" id="dragFromZip" title="ドラッグして差出人郵便番号枠を移動">
+        <span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span>
+        <span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span><span class="zip-cell"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const FULL_STORAGE_KEY = 'hagaki_printer_full_v2';
+
+  let currentBgDataUrl = '';
+  let addressBook = [];
+  let lastAutoToAddr = '';
+  let lastAutoFromAddr = '';
+  let lastLookedUpToZip = '';
+  let lastLookedUpFromZip = '';
+
+  const DEFAULTS = {
+    bookMemo: '',
+    toZip: '1000001',
+    toAddr: '東京都千代田区千代田1-1\n千代田ハイツ 205号室',
+    toName1: '山田 太郎',
+    toHonorific: '様',
+    toName2: '花子',
+    jointHonorific: 'same',
+    jointIndent: '2',
+    autoZip: true,
+    kanji: true,
+    hyphenToOne: true,
+    fromZip: '5691026',
+    fromAddr: '大阪府高槻市霊仙寺町1-2-3',
+    fromName: '鈴木 一郎',
+    fontFamily: '"Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif',
+    addrX: '12',
+    addrY: '28',
+    addrSize: '13',
+    nameX: '50',
+    nameY: '34',
+    nameSize: '22',
+    fromAddrX: '11',
+    fromAddrY: '18',
+    fromAddrSize: '9.5',
+    fromNameX: '6.5',
+    fromNameY: '18',
+    fromNameSize: '11.5',
+    toZipRight: '8.8',
+    toZipTop: '12.8',
+    toZipBoxW: '5.7',
+    toZipBoxH: '7.8',
+    toZipSize: '12',
+    toZipLetterGap: '1.3',
+    toZipMidGap: '2.4',
+    fromZipLeft: '5',
+    fromZipBottom: '9',
+    fromZipBoxW: '4.2',
+    fromZipBoxH: '6',
+    fromZipSize: '9.5',
+    fromZipLetterGap: '0.8',
+    fromZipMidGap: '2.2',
+    showBg: true,
+    showZipBoxes: true,
+    bgOpacity: '45',
+    bgScale: '100',
+    bgOffX: '0',
+    bgOffY: '0',
+    bgDataUrl: ''
+  };
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  function formatVerticalAddress(text, useKanji, hyphenToOne) {
+    if (!text) return '';
+    let str = text.replace(/[！-～]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0));
+    str = str.replace(/ /g, '　');
+
+    if (useKanji) {
+      const kanjiMap = {
+        '0': '〇', '1': '一', '2': '二', '3': '三', '4': '四',
+        '5': '五', '6': '六', '7': '七', '8': '八', '9': '九'
+      };
+      str = str.replace(/[0-9]/g, d => kanjiMap[d]);
+    }
+    str = str.replace(/[-－−]/g, hyphenToOne ? '一' : '｜');
+    return str;
+  }
+
+  function renderZipCells(zipStr, containerId) {
+    const clean = (zipStr || '').replace(/[^0-9]/g, '').padEnd(7, ' ');
+    const cells = document.querySelectorAll(`#${containerId} .zip-cell`);
+    cells.forEach((cell, idx) => {
+      cell.textContent = clean[idx] === ' ' ? '' : clean[idx];
+    });
+  }
+
+  // --- 郵便番号からの住所自動入力（zipcloud API） ---
+  async function fetchAddressByZip(rawZip) {
+    const digits = String(rawZip || '').replace(/[^0-9]/g, '');
+    if (digits.length !== 7) {
+      return { ok: false, message: '7桁の数字を入力してください' };
+    }
+
+    try {
+      const res = await fetch(`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${encodeURIComponent(digits)}`);
+      if (!res.ok) throw new Error('Network error');
+      const data = await res.json();
+      if (data && Array.isArray(data.results) && data.results.length > 0) {
+        const r = data.results[0];
+        const baseAddr = `${r.address1 || ''}${r.address2 || ''}${r.address3 || ''}`;
+        return { ok: true, address: baseAddr };
+      }
+      return { ok: false, message: '該当する住所が見つかりませんでした' };
+    } catch (e) {
+      return { ok: false, message: '住所検索に失敗しました（オフラインまたは通信エラー）' };
+    }
+  }
+
+  async function applyZipLookup(target, force = false) {
+    const isTo = target === 'to';
+    const zipEl = document.getElementById(isTo ? 'inToZip' : 'inFromZip');
+    const addrEl = document.getElementById(isTo ? 'inToAddr' : 'inFromAddr');
+    const hintEl = document.getElementById(isTo ? 'hintToZip' : 'hintFromZip');
+    const digits = zipEl.value.replace(/[^0-9]/g, '');
+
+    if (digits.length !== 7) {
+      hintEl.textContent = '';
+      return;
+    }
+
+    const lastZip = isTo ? lastLookedUpToZip : lastLookedUpFromZip;
+    if (!force && digits === lastZip) return;
+
+    hintEl.textContent = '住所を検索中...';
+    const result = await fetchAddressByZip(digits);
+    if (!result.ok) {
+      hintEl.textContent = result.message;
+      return;
+    }
+
+    if (isTo) lastLookedUpToZip = digits;
+    else lastLookedUpFromZip = digits;
+
+    const currentAddr = addrEl.value;
+    const prevAutoAddr = isTo ? lastAutoToAddr : lastAutoFromAddr;
+
+    if (force || !currentAddr.trim() || currentAddr === prevAutoAddr) {
+      addrEl.value = result.address;
+      if (isTo) lastAutoToAddr = result.address;
+      else lastAutoFromAddr = result.address;
+      hintEl.textContent = `自動入力しました：${result.address}（番地・建物名を追記してください）`;
+      updatePreview();
+      saveState(false);
+    } else {
+      hintEl.textContent = `候補：${result.address}（現在の入力を保持中。「住所検索」で上書き可能）`;
+    }
+  }
+
+  // --- 住所録管理 ---
+  function getRecipientSnapshot() {
+    return {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      memo: document.getElementById('inBookMemo').value.trim(),
+      toZip: document.getElementById('inToZip').value.trim(),
+      toAddr: document.getElementById('inToAddr').value,
+      toName1: document.getElementById('inToName1').value.trim(),
+      toHonorific: document.getElementById('inToHonorific').value,
+      toName2: document.getElementById('inToName2').value,
+      jointHonorific: document.getElementById('inJointHonorific').value,
+      jointIndent: document.getElementById('inJointIndent').value
+    };
+  }
+
+  function applyRecipientSnapshot(item) {
+    if (!item) return;
+    document.getElementById('inBookMemo').value = item.memo || '';
+    document.getElementById('inToZip').value = item.toZip || '';
+    document.getElementById('inToAddr').value = item.toAddr || '';
+    document.getElementById('inToName1').value = item.toName1 || '';
+    document.getElementById('inToHonorific').value = item.toHonorific ?? '様';
+    document.getElementById('inToName2').value = item.toName2 || '';
+    document.getElementById('inJointHonorific').value = item.jointHonorific || 'same';
+    document.getElementById('inJointIndent').value = item.jointIndent ?? '2';
+    lastAutoToAddr = '';
+    lastLookedUpToZip = (item.toZip || '').replace(/[^0-9]/g, '');
+    document.getElementById('hintToZip').textContent = '';
+    updatePreview();
+    saveState(true);
+  }
+
+  function saveCurrentRecipientToBook() {
+    const snap = getRecipientSnapshot();
+    if (!snap.toName1 && !snap.toAddr) {
+      alert('お名前または住所を入力してから住所録に保存してください。');
+      return;
+    }
+
+    const existingIdx = addressBook.findIndex(
+      entry => entry.toName1 === snap.toName1 && entry.toAddr.trim() === snap.toAddr.trim()
+    );
+    if (existingIdx >= 0) {
+      snap.id = addressBook[existingIdx].id;
+      addressBook[existingIdx] = snap;
+    } else {
+      addressBook.unshift(snap);
+    }
+
+    renderAddressBookList();
+    saveState(true);
+  }
+
+  function deleteRecipientFromBook(id) {
+    addressBook = addressBook.filter(entry => entry.id !== id);
+    renderAddressBookList();
+    saveState(true);
+  }
+
+  function clearRecipientInputs() {
+    document.getElementById('inBookMemo').value = '';
+    document.getElementById('inToZip').value = '';
+    document.getElementById('inToAddr').value = '';
+    document.getElementById('inToName1').value = '';
+    document.getElementById('inToHonorific').value = '様';
+    document.getElementById('inToName2').value = '';
+    document.getElementById('inJointHonorific').value = 'same';
+    document.getElementById('inJointIndent').value = '2';
+    lastAutoToAddr = '';
+    lastLookedUpToZip = '';
+    document.getElementById('hintToZip').textContent = '';
+    updatePreview();
+    saveState(false);
+  }
+
+  function renderAddressBookList() {
+    const listEl = document.getElementById('addressbookList');
+    if (addressBook.length === 0) {
+      listEl.innerHTML = '<div style="color:#6b7280;font-size:0.76rem;padding:4px;">保存された宛先はまだありません。</div>';
+      return;
+    }
+
+    listEl.innerHTML = addressBook.map(entry => {
+      const labelName = entry.toName1 || '（名前なし）';
+      const labelMemo = entry.memo ? ` [${entry.memo}]` : '';
+      const firstAddrLine = (entry.toAddr || '').split(/\r?\n/)[0] || '';
+      return `
+        <div class="addressbook-item">
+          <div class="addressbook-meta" title="${escapeHtml(labelName + labelMemo + ' / ' + firstAddrLine)}">
+            <strong>${escapeHtml(labelName)}</strong>${escapeHtml(labelMemo)}<span style="color:#6b7280;"> - ${escapeHtml(firstAddrLine)}</span>
+          </div>
+          <div class="addressbook-actions">
+            <button type="button" class="btn-secondary" onclick="selectBookEntry('${entry.id}')">読込</button>
+            <button type="button" class="btn-danger-sm" onclick="removeBookEntry('${entry.id}')">削除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.selectBookEntry = function(id) {
+    const found = addressBook.find(entry => entry.id === id);
+    if (found) applyRecipientSnapshot(found);
+  };
+
+  window.removeBookEntry = function(id) {
+    deleteRecipientFromBook(id);
+  };
+
+  // --- レイアウト・プレビュー描画 ---
+  function applyBackgroundImage(dataUrl) {
+    const bgLayer = document.getElementById('scanBgLayer');
+    bgLayer.style.backgroundImage = dataUrl ? `url("${dataUrl}")` : 'none';
+  }
+
+  function updateLayout() {
+    const root = document.documentElement.style;
+    root.setProperty('--postcard-font', document.getElementById('inFontFamily').value);
+
+    const pairs = [
+      ['--addr-x', 'rngAddrX', 'valAddrX', 'mm'],
+      ['--addr-y', 'rngAddrY', 'valAddrY', 'mm'],
+      ['--addr-size', 'rngAddrSize', 'valAddrSize', 'pt'],
+      ['--name-x', 'rngNameX', 'valNameX', 'mm'],
+      ['--name-y', 'rngNameY', 'valNameY', 'mm'],
+      ['--name-size', 'rngNameSize', 'valNameSize', 'pt'],
+      ['--from-addr-x', 'rngFromAddrX', 'valFromAddrX', 'mm'],
+      ['--from-addr-y', 'rngFromAddrY', 'valFromAddrY', 'mm'],
+      ['--from-addr-size', 'rngFromAddrSize', 'valFromAddrSize', 'pt'],
+      ['--from-name-x', 'rngFromNameX', 'valFromNameX', 'mm'],
+      ['--from-name-y', 'rngFromNameY', 'valFromNameY', 'mm'],
+      ['--from-name-size', 'rngFromNameSize', 'valFromNameSize', 'pt'],
+      ['--to-zip-right', 'rngToZipRight', 'valToZipRight', 'mm'],
+      ['--to-zip-top', 'rngToZipTop', 'valToZipTop', 'mm'],
+      ['--to-zip-box-w', 'rngToZipBoxW', 'valToZipBoxW', 'mm'],
+      ['--to-zip-box-h', 'rngToZipBoxH', 'valToZipBoxH', 'mm'],
+      ['--to-zip-size', 'rngToZipSize', 'valToZipSize', 'pt'],
+      ['--to-zip-letter-gap', 'rngToZipLetterGap', 'valToZipLetterGap', 'mm'],
+      ['--to-zip-mid-gap', 'rngToZipMidGap', 'valToZipMidGap', 'mm'],
+      ['--from-zip-left', 'rngFromZipLeft', 'valFromZipLeft', 'mm'],
+      ['--from-zip-bottom', 'rngFromZipBottom', 'valFromZipBottom', 'mm'],
+      ['--from-zip-box-w', 'rngFromZipBoxW', 'valFromZipBoxW', 'mm'],
+      ['--from-zip-box-h', 'rngFromZipBoxH', 'valFromZipBoxH', 'mm'],
+      ['--from-zip-size', 'rngFromZipSize', 'valFromZipSize', 'pt'],
+      ['--from-zip-letter-gap', 'rngFromZipLetterGap', 'valFromZipLetterGap', 'mm'],
+      ['--from-zip-mid-gap', 'rngFromZipMidGap', 'valFromZipMidGap', 'mm'],
+      ['--bg-offset-x', 'rngBgOffX', 'valBgOffX', 'mm'],
+      ['--bg-offset-y', 'rngBgOffY', 'valBgOffY', 'mm']
+    ];
+
+    pairs.forEach(([cssVar, inputId, labelId, unit]) => {
+      const val = document.getElementById(inputId).value;
+      root.setProperty(cssVar, `${val}${unit}`);
+      document.getElementById(labelId).textContent = val;
+    });
+
+    const showBg = document.getElementById('chkShowBg').checked;
+    const showZipBoxes = document.getElementById('chkShowZipBoxes').checked;
+    const bgOpacity = document.getElementById('rngBgOpacity').value;
+    const bgScale = document.getElementById('rngBgScale').value;
+
+    document.getElementById('scanBgLayer').style.display = showBg ? 'block' : 'none';
+    document.getElementById('postcard').classList.toggle('hide-zip-boxes', !showZipBoxes);
+
+    root.setProperty('--bg-opacity', (bgOpacity / 100).toString());
+    root.setProperty('--bg-scale', `${bgScale}%`);
+    document.getElementById('valBgOpacity').textContent = `${bgOpacity}%`;
+    document.getElementById('valBgScale').textContent = `${bgScale}%`;
+  }
+
+  function updatePreview() {
+    const useKanji = document.getElementById('chkKanji').checked;
+    const hyphenToOne = document.getElementById('chkHyphenToOne').checked;
+
+    renderZipCells(document.getElementById('inToZip').value, 'dragToZip');
+    document.getElementById('outToAddr').textContent =
+      formatVerticalAddress(document.getElementById('inToAddr').value, useKanji, hyphenToOne);
+
+    const name1 = document.getElementById('inToName1').value.trim();
+    const honorific = document.getElementById('inToHonorific').value;
+    const jointHonorificOpt = document.getElementById('inJointHonorific').value;
+    const jointHonorific = jointHonorificOpt === 'same' ? honorific : jointHonorificOpt;
+    const indentCount = Math.max(0, Math.min(8, parseInt(document.getElementById('inJointIndent').value, 10) || 0));
+    const indentStr = '　'.repeat(indentCount);
+
+    let rowsHtml = '';
+    if (name1) {
+      rowsHtml += `<div class="to-name-row">${escapeHtml(name1)}<span class="honorific">${escapeHtml(honorific)}</span></div>`;
+    }
+
+    const jointLines = document.getElementById('inToName2').value
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    jointLines.forEach(person => {
+      rowsHtml += `<div class="to-name-row">${indentStr}${escapeHtml(person)}<span class="honorific">${escapeHtml(jointHonorific)}</span></div>`;
+    });
+
+    document.getElementById('outToNameArea').innerHTML = rowsHtml;
+
+    renderZipCells(document.getElementById('inFromZip').value, 'dragFromZip');
+    document.getElementById('outFromAddr').textContent =
+      formatVerticalAddress(document.getElementById('inFromAddr').value, useKanji, hyphenToOne);
+    document.getElementById('outFromName').textContent =
+      document.getElementById('inFromName').value.trim();
+  }
+
+  function resetGroup(group) {
+    const map = {
+      addr: [['rngAddrX', DEFAULTS.addrX], ['rngAddrY', DEFAULTS.addrY], ['rngAddrSize', DEFAULTS.addrSize]],
+      name: [['rngNameX', DEFAULTS.nameX], ['rngNameY', DEFAULTS.nameY], ['rngNameSize', DEFAULTS.nameSize]],
+      fromAddr: [['rngFromAddrX', DEFAULTS.fromAddrX], ['rngFromAddrY', DEFAULTS.fromAddrY], ['rngFromAddrSize', DEFAULTS.fromAddrSize]],
+      fromName: [['rngFromNameX', DEFAULTS.fromNameX], ['rngFromNameY', DEFAULTS.fromNameY], ['rngFromNameSize', DEFAULTS.fromNameSize]],
+      toZip: [
+        ['rngToZipRight', DEFAULTS.toZipRight],
+        ['rngToZipTop', DEFAULTS.toZipTop],
+        ['rngToZipBoxW', DEFAULTS.toZipBoxW],
+        ['rngToZipBoxH', DEFAULTS.toZipBoxH],
+        ['rngToZipSize', DEFAULTS.toZipSize],
+        ['rngToZipLetterGap', DEFAULTS.toZipLetterGap],
+        ['rngToZipMidGap', DEFAULTS.toZipMidGap]
+      ],
+      fromZip: [
+        ['rngFromZipLeft', DEFAULTS.fromZipLeft],
+        ['rngFromZipBottom', DEFAULTS.fromZipBottom],
+        ['rngFromZipBoxW', DEFAULTS.fromZipBoxW],
+        ['rngFromZipBoxH', DEFAULTS.fromZipBoxH],
+        ['rngFromZipSize', DEFAULTS.fromZipSize],
+        ['rngFromZipLetterGap', DEFAULTS.fromZipLetterGap],
+        ['rngFromZipMidGap', DEFAULTS.fromZipMidGap]
+      ]
+    };
+    (map[group] || []).forEach(([id, val]) => {
+      document.getElementById(id).value = val;
+    });
+    updateLayout();
+    saveState(false);
+  }
+
+  // --- ドラッグ移動 ---
+  function setupZipDrag(el, config) {
+    let dragging = false;
+    let startClientX = 0;
+    let startClientY = 0;
+    let startValX = 0;
+    let startValY = 0;
+
+    function getPxPerMm() {
+      return document.getElementById('postcard').getBoundingClientRect().width / 100;
+    }
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    el.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      el.classList.add('dragging');
+      el.setPointerCapture(e.pointerId);
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      startValX = parseFloat(document.getElementById(config.xInputId).value) || 0;
+      startValY = parseFloat(document.getElementById(config.yInputId).value) || 0;
+      e.preventDefault();
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const pxPerMm = getPxPerMm();
+      const dxMm = (e.clientX - startClientX) / pxPerMm;
+      const dyMm = (e.clientY - startClientY) / pxPerMm;
+
+      const nextX = config.xDir === 'right' ? startValX - dxMm : startValX + dxMm;
+      const nextY = config.yDir === 'top' ? startValY + dyMm : startValY - dyMm;
+
+      const xEl = document.getElementById(config.xInputId);
+      const yEl = document.getElementById(config.yInputId);
+      xEl.value = parseFloat((Math.round(clamp(nextX, parseFloat(xEl.min), parseFloat(xEl.max)) * 5) / 5).toFixed(1));
+      yEl.value = parseFloat((Math.round(clamp(nextY, parseFloat(yEl.min), parseFloat(yEl.max)) * 5) / 5).toFixed(1));
+      updateLayout();
+    });
+
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) {
+        el.releasePointerCapture(e.pointerId);
+      }
+      saveState(false);
+    };
+
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+  }
+
+  // --- 全設定の収集・適用・保存・JSON入出力 ---
+  function collectFullState(includeImage = true) {
+    return {
+      version: 2,
+      settings: {
+        bookMemo: document.getElementById('inBookMemo').value,
+        toZip: document.getElementById('inToZip').value,
+        toAddr: document.getElementById('inToAddr').value,
+        toName1: document.getElementById('inToName1').value,
+        toHonorific: document.getElementById('inToHonorific').value,
+        toName2: document.getElementById('inToName2').value,
+        jointHonorific: document.getElementById('inJointHonorific').value,
+        jointIndent: document.getElementById('inJointIndent').value,
+        autoZip: document.getElementById('chkAutoZip').checked,
+        kanji: document.getElementById('chkKanji').checked,
+        hyphenToOne: document.getElementById('chkHyphenToOne').checked,
+        fromZip: document.getElementById('inFromZip').value,
+        fromAddr: document.getElementById('inFromAddr').value,
+        fromName: document.getElementById('inFromName').value,
+        fontFamily: document.getElementById('inFontFamily').value,
+        addrX: document.getElementById('rngAddrX').value,
+        addrY: document.getElementById('rngAddrY').value,
+        addrSize: document.getElementById('rngAddrSize').value,
+        nameX: document.getElementById('rngNameX').value,
+        nameY: document.getElementById('rngNameY').value,
+        nameSize: document.getElementById('rngNameSize').value,
+        fromAddrX: document.getElementById('rngFromAddrX').value,
+        fromAddrY: document.getElementById('rngFromAddrY').value,
+        fromAddrSize: document.getElementById('rngFromAddrSize').value,
+        fromNameX: document.getElementById('rngFromNameX').value,
+        fromNameY: document.getElementById('rngFromNameY').value,
+        fromNameSize: document.getElementById('rngFromNameSize').value,
+        toZipRight: document.getElementById('rngToZipRight').value,
+        toZipTop: document.getElementById('rngToZipTop').value,
+        toZipBoxW: document.getElementById('rngToZipBoxW').value,
+        toZipBoxH: document.getElementById('rngToZipBoxH').value,
+        toZipSize: document.getElementById('rngToZipSize').value,
+        toZipLetterGap: document.getElementById('rngToZipLetterGap').value,
+        toZipMidGap: document.getElementById('rngToZipMidGap').value,
+        fromZipLeft: document.getElementById('rngFromZipLeft').value,
+        fromZipBottom: document.getElementById('rngFromZipBottom').value,
+        fromZipBoxW: document.getElementById('rngFromZipBoxW').value,
+        fromZipBoxH: document.getElementById('rngFromZipBoxH').value,
+        fromZipSize: document.getElementById('rngFromZipSize').value,
+        fromZipLetterGap: document.getElementById('rngFromZipLetterGap').value,
+        fromZipMidGap: document.getElementById('rngFromZipMidGap').value,
+        showBg: document.getElementById('chkShowBg').checked,
+        showZipBoxes: document.getElementById('chkShowZipBoxes').checked,
+        bgOpacity: document.getElementById('rngBgOpacity').value,
+        bgScale: document.getElementById('rngBgScale').value,
+        bgOffX: document.getElementById('rngBgOffX').value,
+        bgOffY: document.getElementById('rngBgOffY').value,
+        bgDataUrl: includeImage ? currentBgDataUrl : ''
+      },
+      addressBook: addressBook
+    };
+  }
+
+  function applyFullState(payload) {
+    const rawSettings = (payload && payload.settings) ? payload.settings : (payload || {});
+    const d = Object.assign({}, DEFAULTS, rawSettings);
+
+    const valueMap = {
+      inBookMemo: d.bookMemo,
+      inToZip: d.toZip,
+      inToAddr: d.toAddr,
+      inToName1: d.toName1,
+      inToHonorific: d.toHonorific,
+      inToName2: d.toName2,
+      inJointHonorific: d.jointHonorific,
+      inJointIndent: d.jointIndent,
+      inFromZip: d.fromZip,
+      inFromAddr: d.fromAddr,
+      inFromName: d.fromName,
+      inFontFamily: d.fontFamily,
+      rngAddrX: d.addrX,
+      rngAddrY: d.addrY,
+      rngAddrSize: d.addrSize,
+      rngNameX: d.nameX,
+      rngNameY: d.nameY,
+      rngNameSize: d.nameSize,
+      rngFromAddrX: d.fromAddrX,
+      rngFromAddrY: d.fromAddrY,
+      rngFromAddrSize: d.fromAddrSize,
+      rngFromNameX: d.fromNameX,
+      rngFromNameY: d.fromNameY,
+      rngFromNameSize: d.fromNameSize,
+      rngToZipRight: d.toZipRight,
+      rngToZipTop: d.toZipTop,
+      rngToZipBoxW: d.toZipBoxW,
+      rngToZipBoxH: d.toZipBoxH,
+      rngToZipSize: d.toZipSize,
+      rngToZipLetterGap: d.toZipLetterGap,
+      rngToZipMidGap: d.toZipMidGap,
+      rngFromZipLeft: d.fromZipLeft,
+      rngFromZipBottom: d.fromZipBottom,
+      rngFromZipBoxW: d.fromZipBoxW,
+      rngFromZipBoxH: d.fromZipBoxH,
+      rngFromZipSize: d.fromZipSize,
+      rngFromZipLetterGap: d.fromZipLetterGap,
+      rngFromZipMidGap: d.fromZipMidGap,
+      rngBgOpacity: d.bgOpacity,
+      rngBgScale: d.bgScale,
+      rngBgOffX: d.bgOffX,
+      rngBgOffY: d.bgOffY
+    };
+
+    Object.entries(valueMap).forEach(([id, val]) => {
+      document.getElementById(id).value = val;
+    });
+
+    document.getElementById('chkAutoZip').checked = d.autoZip !== undefined ? Boolean(d.autoZip) : true;
+    document.getElementById('chkKanji').checked = Boolean(d.kanji);
+    document.getElementById('chkHyphenToOne').checked = Boolean(d.hyphenToOne);
+    document.getElementById('chkShowBg').checked = Boolean(d.showBg);
+    document.getElementById('chkShowZipBoxes').checked = Boolean(d.showZipBoxes);
+
+    currentBgDataUrl = d.bgDataUrl || '';
+    applyBackgroundImage(currentBgDataUrl);
+
+    if (payload && Array.isArray(payload.addressBook)) {
+      addressBook = payload.addressBook;
+      renderAddressBookList();
+    }
+  }
+
+  function saveState(showFeedback = false) {
+    try {
+      localStorage.setItem(FULL_STORAGE_KEY, JSON.stringify(collectFullState(true)));
+      if (showFeedback) {
+        const now = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('saveStatus').textContent = `全設定を保存済み（${now}）`;
+      }
+    } catch (e) {
+      try {
+        localStorage.setItem(FULL_STORAGE_KEY, JSON.stringify(collectFullState(false)));
+        document.getElementById('saveStatus').textContent = '全設定を保存済み（下絵画像は容量超過のため一時表示のみ・JSON書出可）';
+      } catch (e2) {
+        document.getElementById('saveStatus').textContent = '保存不可（ストレージ制限）';
+      }
+    }
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(FULL_STORAGE_KEY);
+      if (raw) {
+        applyFullState(JSON.parse(raw));
+        document.getElementById('saveStatus').textContent = '保存データを復元済み';
+      } else {
+        applyFullState({ settings: DEFAULTS, addressBook: [] });
+        renderAddressBookList();
+      }
+    } catch (e) {
+      applyFullState({ settings: DEFAULTS, addressBook: [] });
+      renderAddressBookList();
+    }
+  }
+
+  function exportSettingsJson() {
+    const dataStr = JSON.stringify(collectFullState(true), null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hagaki_settings_and_addressbook.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    document.getElementById('saveStatus').textContent = 'JSONファイルを書き出しました';
+  }
+
+  function importSettingsJson(file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        applyFullState(parsed);
+        updateLayout();
+        updatePreview();
+        saveState(true);
+        document.getElementById('saveStatus').textContent = 'JSONから全設定を復元しました';
+      } catch (e) {
+        alert('JSONファイルの読み込みに失敗しました。形式をご確認ください。');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  // --- イベント登録 ---
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('btnSaveToBook').addEventListener('click', saveCurrentRecipientToBook);
+  document.getElementById('btnNewRecipient').addEventListener('click', clearRecipientInputs);
+
+  document.getElementById('btnLookupToZip').addEventListener('click', () => applyZipLookup('to', true));
+  document.getElementById('btnLookupFromZip').addEventListener('click', () => applyZipLookup('from', true));
+
+  document.getElementById('inToZip').addEventListener('input', () => {
+    if (document.getElementById('chkAutoZip').checked) {
+      applyZipLookup('to', false);
+    }
+  });
+
+  document.getElementById('inFromZip').addEventListener('input', () => {
+    if (document.getElementById('chkAutoZip').checked) {
+      applyZipLookup('from', false);
+    }
+  });
+
+  document.getElementById('inScanFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      currentBgDataUrl = ev.target.result;
+      applyBackgroundImage(currentBgDataUrl);
+      document.getElementById('chkShowBg').checked = true;
+      updateLayout();
+      saveState(true);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btnClearBg').addEventListener('click', () => {
+    currentBgDataUrl = '';
+    document.getElementById('inScanFile').value = '';
+    applyBackgroundImage('');
+    saveState(true);
+  });
+
+  document.getElementById('btnSaveNow').addEventListener('click', () => saveState(true));
+  document.getElementById('btnExportJson').addEventListener('click', exportSettingsJson);
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    document.getElementById('inJsonFile').click();
+  });
+  document.getElementById('inJsonFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+      importSettingsJson(file);
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('btnResetAll').addEventListener('click', () => {
+    applyFullState({ settings: DEFAULTS, addressBook: addressBook });
+    document.getElementById('inScanFile').value = '';
+    lastAutoToAddr = '';
+    lastAutoFromAddr = '';
+    lastLookedUpToZip = '';
+    lastLookedUpFromZip = '';
+    document.getElementById('hintToZip').textContent = '';
+    document.getElementById('hintFromZip').textContent = '';
+    updateLayout();
+    updatePreview();
+    saveState(true);
+  });
+
+  document.querySelectorAll('input:not([type="file"]), select, textarea').forEach(el => {
+    el.addEventListener('input', () => {
+      updateLayout();
+      updatePreview();
+      saveState(false);
+    });
+    el.addEventListener('change', () => {
+      updateLayout();
+      updatePreview();
+      saveState(false);
+    });
+  });
+
+  setupZipDrag(document.getElementById('dragToZip'), {
+    xInputId: 'rngToZipRight',
+    yInputId: 'rngToZipTop',
+    xDir: 'right',
+    yDir: 'top'
+  });
+
+  setupZipDrag(document.getElementById('dragFromZip'), {
+    xInputId: 'rngFromZipLeft',
+    yInputId: 'rngFromZipBottom',
+    xDir: 'left',
+    yDir: 'bottom'
+  });
+
+  loadState();
+  updateLayout();
+  updatePreview();
+</script>
+
+</body>
+</html>
